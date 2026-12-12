@@ -17,6 +17,7 @@ data class Settings(
     val businessName: String = "",
     val gstin: String = "",
     val address: String = "",
+    val signOnBills: Boolean = true,
 ) {
     val defaultRateValue: BigDecimal get() = Money.parse(defaultRate) ?: BigDecimal(18)
 }

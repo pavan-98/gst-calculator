@@ -7,16 +7,21 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.net.Uri
 import android.os.Build
+import android.util.Log
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.pavankalyan.gstcalc.data.AppViewModel
 import com.pavankalyan.gstcalc.data.Bill
+import com.pavankalyan.gstcalc.data.Brand
 import com.pavankalyan.gstcalc.data.Settings
 import com.pavankalyan.gstcalc.logic.Money
 import java.io.File
+import java.io.OutputStream
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -36,25 +41,42 @@ object Share {
 
     fun billPdf(context: Context, bill: Bill, settings: Settings) {
         if (bill.items.isEmpty()) return
-        val file = try {
-            BillPdf.write(context, bill, settings)
-        } catch (e: Exception) {
-            Toast.makeText(context, "Could not create the PDF", Toast.LENGTH_SHORT).show()
-            return
+        try {
+            val dir = File(context.cacheDir, "bills").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            val file = File(dir, pdfName(bill))
+            file.outputStream().use { BillPdf.render(context, bill, settings, it) }
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("application/pdf")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_SUBJECT, "Bill #" + AppViewModel.billNumberText(bill.number))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newRawUri("", uri)
+            context.startActivity(Intent.createChooser(send, "Share bill PDF").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } catch (e: Throwable) {
+            Log.e("GstCalc", "Share PDF failed", e)
+            Toast.makeText(context, "Could not share the PDF: " + (e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
         }
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-        val send = Intent(Intent.ACTION_SEND)
-            .setType("application/pdf")
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, "Bill #" + AppViewModel.billNumberText(bill.number))
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = ClipData.newRawUri("", uri)
-        context.startActivity(Intent.createChooser(send, "Share bill PDF").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
+
+    /** Writes the bill PDF to a file the user picked with the system "save" screen. */
+    fun savePdf(context: Context, uri: Uri, bill: Bill, settings: Settings) {
+        try {
+            val out = context.contentResolver.openOutputStream(uri) ?: error("could not open the file")
+            out.use { BillPdf.render(context, bill, settings, it) }
+            Toast.makeText(context, "PDF saved", Toast.LENGTH_SHORT).show()
+        } catch (e: Throwable) {
+            Log.e("GstCalc", "Save PDF failed", e)
+            Toast.makeText(context, "Could not save the PDF: " + (e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun pdfName(bill: Bill) = "Bill-" + AppViewModel.billNumberText(bill.number) + ".pdf"
 }
 
 /** Draws a bill as an A4 tax-invoice style PDF. */
-private object BillPdf {
+internal object BillPdf {
     private const val W = 595
     private const val H = 842
     private const val M = 36f
@@ -79,7 +101,7 @@ private object BillPdf {
         return text.take(n) + "…"
     }
 
-    fun write(context: Context, bill: Bill, s: Settings): File {
+    fun render(context: Context, bill: Bill, s: Settings, out: OutputStream) {
         val d = s.decimals
         val totals = bill.totals(s.roundOff, d)
         val doc = PdfDocument()
@@ -107,9 +129,21 @@ private object BillPdf {
 
         newPage()
 
-        // Header
+        // Header: optional logo, business name and details on the left; bill details on the right.
+        val logo = Brand.load(Brand.logoFile(context))
+        val top = y - 13f
+        var textX = M
+        var logoBottom = top
+        if (logo != null && logo.width > 0 && logo.height > 0) {
+            val h = 52f
+            val w = minOf(150f, h * logo.width / logo.height)
+            val lh = w * logo.height / logo.width
+            canvas.drawBitmap(logo, null, RectF(M, top, M + w, top + lh), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            textX = M + w + 12f
+            logoBottom = top + lh
+        }
         val business = s.businessName.trim()
-        text(business.ifEmpty { "Tax Invoice" }, M, title)
+        text(fit(business.ifEmpty { "Tax Invoice" }, title, 330f - textX + M), textX, title)
         text("TAX INVOICE", R, paint(10f, bold = true, color = accent, align = Paint.Align.RIGHT))
         y += 16f
         val left = mutableListOf<String>()
@@ -123,17 +157,20 @@ private object BillPdf {
         )
         val rightP = paint(9.5f, align = Paint.Align.RIGHT)
         for (i in 0 until maxOf(left.size, right.size)) {
-            left.getOrNull(i)?.let { text(fit(it, body, 300f), M, body) }
+            left.getOrNull(i)?.let { text(fit(it, body, 330f - textX + M), textX, body) }
             right.getOrNull(i)?.let { text(it, R, rightP) }
             y += 13f
         }
+        y = maxOf(y, logoBottom + 8f)
         y += 4f
         canvas.drawLine(M, y, R, y, line)
         y += 18f
 
         // Items table
-        val cols = floatArrayOf(M, M + 22, 262f, 312f, 352f, 412f, 448f, 510f, R)
+        // Column edges: one more edge than there are columns (9 columns -> 10 edges).
+        val cols = floatArrayOf(M, M + 20, 204f, 254f, 292f, 354f, 390f, 456f, 492f, R)
         val heads = listOf("#", "Item", "HSN/SAC", "Qty", "Rate", "Disc", "Taxable", "GST", "Amount")
+        check(cols.size == heads.size + 1)
         fun rightAt(i: Int) = cols[i + 1] - 3
         fun drawHeader() {
             canvas.drawRect(M, y - 12f, R, y + 6f, fill)
@@ -214,18 +251,46 @@ private object BillPdf {
         canvas.drawText("₹ " + Money.format(totals.grand, d), R, y, paint(13f, bold = true, color = accent, align = Paint.Align.RIGHT))
         y += 22f
         text(fit(Money.inWords(totals.grand), body, R - M), M, paint(9.5f, bold = true))
-        y += 26f
+        y += 16f
+
+        // Signature block on the right
+        val signature = if (s.signOnBills) Brand.load(Brand.signatureFile(context)) else null
+        if (signature != null || s.businessName.isNotBlank()) {
+            if (y + 100f > H - M) newPage()
+            val blockX = R - 170f
+            y += 12f
+            if (s.businessName.isNotBlank()) {
+                text(fit("For " + s.businessName.trim(), body, 170f), blockX, paint(9.5f, bold = true))
+            }
+            y += 6f
+            if (signature != null && signature.width > 0 && signature.height > 0) {
+                val maxW = 160f
+                val maxH = 46f
+                val scale = minOf(maxW / signature.width, maxH / signature.height)
+                val w = signature.width * scale
+                val h = signature.height * scale
+                canvas.drawBitmap(signature, null, RectF(blockX, y, blockX + w, y + h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+                y += h + 4f
+            } else {
+                y += 40f
+            }
+            canvas.drawLine(blockX, y, R, y, line)
+            y += 12f
+            text("Authorised signatory", blockX, small)
+            y += 8f
+        }
+
+        y += 18f
         canvas.drawLine(M, y, R, y, line)
         y += 14f
         text("This is a computer-generated bill.", M, small)
         canvas.drawText("Made with GST Calc", R, y, paint(8.5f, color = grey, align = Paint.Align.RIGHT))
 
         page?.let { doc.finishPage(it) }
-        val dir = File(context.cacheDir, "bills").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, "Bill-" + AppViewModel.billNumberText(bill.number) + ".pdf")
-        file.outputStream().use { doc.writeTo(it) }
-        doc.close()
-        return file
+        try {
+            doc.writeTo(out)
+        } finally {
+            doc.close()
+        }
     }
 }

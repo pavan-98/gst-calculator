@@ -1,5 +1,9 @@
 package com.pavankalyan.gstcalc.ui
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -50,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pavankalyan.gstcalc.BuildConfig
 import com.pavankalyan.gstcalc.data.AppViewModel
+import com.pavankalyan.gstcalc.data.Brand
 import com.pavankalyan.gstcalc.logic.Gst
 import com.pavankalyan.gstcalc.logic.Money
 
@@ -70,6 +77,20 @@ fun SettingsScreen(vm: AppViewModel) {
     val c = LocalAppColors.current
     val s = vm.settings
     var editor by remember { mutableStateOf<Editor?>(null) }
+    val context = LocalContext.current
+    var brandMenu by remember { mutableStateOf<String?>(null) }
+    var showPad by remember { mutableStateOf(false) }
+    val version = vm.brandVersion
+    val logo = remember(version) { Brand.load(Brand.logoFile(context))?.asImageBitmap() }
+    val signature = remember(version) { Brand.load(Brand.signatureFile(context))?.asImageBitmap() }
+    val failed = { ok: Boolean -> if (!ok) Toast.makeText(context, "Could not read that image", Toast.LENGTH_SHORT).show() }
+    val pickLogo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.setLogo(uri, failed)
+    }
+    val pickSignature = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.setSignatureImage(uri, failed)
+    }
+    val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,6 +134,13 @@ fun SettingsScreen(vm: AppViewModel) {
                 ValueRow("Address & phone", s.address.ifBlank { "Not set" }.lines().first()) {
                     editor = Editor.Text("address", "Address & phone", s.address)
                 }
+                BrandRow("Logo", logo, "Add", showDivider = true) {
+                    if (logo == null) pickLogo.launch(imageOnly) else brandMenu = "logo"
+                }
+                BrandRow("Signature", signature, "Add", showDivider = true) { brandMenu = "signature" }
+                if (signature != null) {
+                    SwitchRow("Sign bills", s.signOnBills) { v -> vm.updateSettings { it.copy(signOnBills = v) } }
+                }
             }
 
             Group("About")
@@ -128,6 +156,32 @@ fun SettingsScreen(vm: AppViewModel) {
                 "Works offline · No ads, no tracking",
                 color = c.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+
+    when (brandMenu) {
+        "logo" -> ActionDialog(
+            "Logo",
+            listOf(
+                "Choose a different image" to { brandMenu = null; pickLogo.launch(imageOnly) },
+                "Remove logo" to { brandMenu = null; vm.removeLogo() },
+            ),
+            onDismiss = { brandMenu = null }, destructiveLast = true,
+        )
+        "signature" -> ActionDialog(
+            "Signature",
+            buildList {
+                add("Draw signature" to { brandMenu = null; showPad = true })
+                add("Choose a photo of your signature" to { brandMenu = null; pickSignature.launch(imageOnly) })
+                if (signature != null) add("Remove signature" to { brandMenu = null; vm.removeSignature() })
+            },
+            onDismiss = { brandMenu = null }, destructiveLast = signature != null,
+        )
+    }
+    if (showPad) {
+        SignaturePadDialog(onDismiss = { showPad = false }) { bmp ->
+            vm.setSignatureDrawing(bmp)
+            showPad = false
         }
     }
 

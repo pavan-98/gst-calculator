@@ -93,8 +93,28 @@ class ScreenshotTest {
         vm.showSettings = true
         vm.updateSettings { it.copy(businessName = "Sri Lakshmi Traders", gstin = "36ABCDE1234F1Z5") }
         save("06-settings")
+        // Sample logo and signature so the new rows show previews
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val logoBmp = android.graphics.Bitmap.createBitmap(240, 120, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            val cv = android.graphics.Canvas(this)
+            cv.drawColor(android.graphics.Color.rgb(15, 123, 95))
+            cv.drawText("SLT", 80f, 75f, android.graphics.Paint().apply { color = android.graphics.Color.WHITE; textSize = 48f })
+        }
+        com.pavankalyan.gstcalc.data.Brand.save(logoBmp, com.pavankalyan.gstcalc.data.Brand.logoFile(ctx))
+        val signBmp = android.graphics.Bitmap.createBitmap(300, 100, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            val cv = android.graphics.Canvas(this)
+            val p = android.graphics.Paint().apply { color = android.graphics.Color.BLACK; strokeWidth = 5f; style = android.graphics.Paint.Style.STROKE; isAntiAlias = true }
+            cv.drawPath(android.graphics.Path().apply { moveTo(10f, 70f); cubicTo(60f, 0f, 90f, 100f, 140f, 40f); cubicTo(180f, 0f, 220f, 90f, 290f, 30f) }, p)
+        }
+        vm.setSignatureDrawing(signBmp)
+        Thread.sleep(300)
+        vm.removeLogo(); com.pavankalyan.gstcalc.data.Brand.save(logoBmp, com.pavankalyan.gstcalc.data.Brand.logoFile(ctx)); vm.updateSettings { it }
         rule.onNodeWithText("All rights reserved", substring = true).performScrollTo()
         save("06b-settings-about")
+        rule.onNodeWithText("Signature").performClick()
+        rule.onNodeWithText("Draw signature").performClick()
+        save("06c-signature-pad", root = false)
+        rule.onNodeWithText("Cancel").performClick()
         vm.showSettings = false
 
         vm.updateSettings { it.copy(theme = "dark") }

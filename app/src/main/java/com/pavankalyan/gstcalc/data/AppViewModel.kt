@@ -1,7 +1,10 @@
 package com.pavankalyan.gstcalc.data
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -73,6 +76,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var requestedTab by mutableStateOf<Int?>(null)
 
     var showSettings by mutableStateOf(false)
+
+    /** Bumped whenever the logo or signature changes, so their previews reload. */
+    var brandVersion by mutableIntStateOf(0)
+        private set
+
+    private val appContext = app.applicationContext
 
     private var gstSaveJob: Job? = null
     private var lastGstEntryId: Long? = null
@@ -244,6 +253,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSettings(block: (Settings) -> Settings) {
         settings = block(settings)
         repo.saveSettings(settings)
+    }
+
+    // ---------- Logo and signature ----------
+
+    fun hasLogo() = Brand.logoFile(appContext).exists()
+    fun hasSignature() = Brand.signatureFile(appContext).exists()
+
+    fun setLogo(uri: Uri, onDone: (Boolean) -> Unit) = importBrand(uri, Brand.logoFile(appContext), 800, false, onDone)
+
+    fun setSignatureImage(uri: Uri, onDone: (Boolean) -> Unit) =
+        importBrand(uri, Brand.signatureFile(appContext), 900, true, onDone)
+
+    fun setSignatureDrawing(bmp: Bitmap) {
+        viewModelScope.launch(Dispatchers.IO) {
+            Brand.save(bmp, Brand.signatureFile(appContext))
+            launch(Dispatchers.Main) { brandVersion++ }
+        }
+    }
+
+    fun removeLogo() {
+        Brand.logoFile(appContext).delete()
+        brandVersion++
+    }
+
+    fun removeSignature() {
+        Brand.signatureFile(appContext).delete()
+        brandVersion++
+    }
+
+    private fun importBrand(uri: Uri, dest: java.io.File, max: Int, clearWhite: Boolean, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = try {
+                Brand.import(appContext, uri, dest, max, clearWhite)
+            } catch (e: Exception) {
+                android.util.Log.e("GstCalc", "Image import failed", e)
+                false
+            }
+            launch(Dispatchers.Main) {
+                brandVersion++
+                onDone(ok)
+            }
+        }
     }
 
     // ---------- helpers ----------

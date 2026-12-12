@@ -22,6 +22,7 @@ class Repository(context: Context) {
             businessName = prefs.getString("businessName", "") ?: "",
             gstin = prefs.getString("gstin", "") ?: "",
             address = prefs.getString("address", "") ?: "",
+            signOnBills = prefs.getBoolean("signOnBills", d.signOnBills),
         )
     }
 
@@ -32,6 +33,7 @@ class Repository(context: Context) {
             .putBoolean("roundOff", s.roundOff).putBoolean("keySound", s.keySound)
             .putBoolean("vibrate", s.vibrate).putString("businessName", s.businessName)
             .putString("gstin", s.gstin).putString("address", s.address)
+            .putBoolean("signOnBills", s.signOnBills)
             .apply()
     }
 

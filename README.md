@@ -21,9 +21,14 @@ Updates are signed with the same key, so a newer APK installs on top of the old 
 <img src="docs/screenshots/02-calculator.png" width="200" alt="Calculator tab">
 <img src="docs/screenshots/03-bill.png" width="200" alt="Bill tab">
 <img src="docs/screenshots/05-history.png" width="200" alt="History tab">
+<img src="docs/screenshots/06-settings-brand.png" width="200" alt="Settings with logo and signature">
 <img src="docs/screenshots/07-gst-dark.png" width="200" alt="GST tab in dark mode">
 <img src="docs/screenshots/08-calculator-dark.png" width="200" alt="Calculator tab in dark mode">
 </p>
+
+Bill PDF with a logo and signature:
+
+<img src="docs/screenshots/09-bill-pdf.png" width="600" alt="Bill PDF with logo and signature">
 
 ## Features
 
@@ -40,7 +45,8 @@ Updates are signed with the same key, so a newer APK installs on top of the old 
 - **Bill**: make a bill with several items.
   - Each item can have its own quantity, price, discount, HSN/SAC code and GST rate. Its price can include or exclude GST.
   - The bill shows a tax summary for each slab, the CGST/SGST or IGST split, round-off and the amount in words.
-  - Save the bill to history, or share it as an A4 PDF tax invoice.
+  - Save the bill to history, share it as an A4 PDF tax invoice, or save the PDF to your phone.
+  - The PDF carries your logo, business details and signature above "Authorised signatory".
 - **History**: every calculation and saved bill is kept on the phone.
   - Search it and filter by type.
   - Tap an entry to open it again. Long-press to delete it.
@@ -49,6 +55,8 @@ Updates are signed with the same key, so a newer APK installs on top of the old 
   - Defaults: GST rate, supply type, decimal places and round-off.
   - Key sound and vibration.
   - Your business name, GSTIN and address for bill PDFs.
+  - Brand logo: pick an image from your phone. It is printed at the top of every bill PDF.
+  - Signature: draw it with your finger, or choose a photo of your signature (the white paper is made transparent). Turn **Sign bills** off to leave it out.
 
 Amounts use Indian digit grouping (₹1,23,456.00), and every calculation uses exact decimal maths. The app needs no internet permission and has no ads or tracking.
 

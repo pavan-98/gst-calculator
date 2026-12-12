@@ -1,6 +1,8 @@
 package com.pavankalyan.gstcalc.ui
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +26,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -78,6 +81,9 @@ fun BillScreen(vm: AppViewModel) {
     val totals = b.totals(s.roundOff, d)
     var editing by remember { mutableStateOf<Int?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
+    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) Share.savePdf(context, uri, vm.bill, vm.settings)
+    }
     val dateText = remember(b.date) { SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(Date(b.date)) }
 
     Column(
@@ -187,7 +193,7 @@ fun BillScreen(vm: AppViewModel) {
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val shape = RoundedCornerShape(14.dp)
                 Box(
                     Modifier.weight(1f).height(48.dp).clip(shape).background(c.card).border(1.dp, c.inputLine, shape)
@@ -196,7 +202,19 @@ fun BillScreen(vm: AppViewModel) {
                             Toast.makeText(context, "Bill saved to history", Toast.LENGTH_SHORT).show()
                         },
                     contentAlignment = Alignment.Center,
-                ) { Text("Save bill", color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text("Save bill", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                Row(
+                    Modifier.weight(1f).height(48.dp).clip(shape).background(c.card).border(1.dp, c.inputLine, shape)
+                        .clickable(role = Role.Button) {
+                            val saved = vm.saveBill()
+                            savePdf.launch(Share.pdfName(saved))
+                        },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Download, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Save PDF", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
                 Row(
                     Modifier.weight(1f).height(48.dp).clip(shape).background(c.accent)
                         .clickable(role = Role.Button) {
@@ -205,9 +223,9 @@ fun BillScreen(vm: AppViewModel) {
                         },
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.Description, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Share PDF", color = c.onAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Outlined.Share, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Share", color = c.onAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
