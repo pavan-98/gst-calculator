@@ -2,16 +2,15 @@ package com.pavankalyan.gstcalc.ui
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.pavankalyan.gstcalc.data.AppViewModel
 import com.pavankalyan.gstcalc.data.BillItem
@@ -34,11 +33,23 @@ class ScreenshotTest {
 
     private val outDir = File("build/screens").apply { mkdirs() }
 
+    /** Draws the app window (or the top-most window, e.g. a bottom sheet) into a PNG. */
     private fun save(name: String, root: Boolean = true) {
+        rule.mainClock.advanceTimeBy(500)
         rule.waitForIdle()
-        val node = if (root) rule.onRoot() else rule.onAllNodes(isRoot()).onLast()
-        val bmp = node.captureToImage().asAndroidBitmap()
+        val views = windowViews()
+        val view = if (root) views.first() else views.last()
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun windowViews(): List<View> {
+        val wmg = Class.forName("android.view.WindowManagerGlobal")
+        val instance = wmg.getMethod("getInstance").invoke(null)
+        val field = wmg.getDeclaredField("mViews").apply { isAccessible = true }
+        return (field.get(instance) as List<View>).filter { it.width > 0 && it.height > 0 }
     }
 
     private fun tab(label: String) {
@@ -82,6 +93,8 @@ class ScreenshotTest {
         vm.showSettings = true
         vm.updateSettings { it.copy(businessName = "Sri Lakshmi Traders", gstin = "36ABCDE1234F1Z5") }
         save("06-settings")
+        rule.onNodeWithText("All rights reserved", substring = true).performScrollTo()
+        save("06b-settings-about")
         vm.showSettings = false
 
         vm.updateSettings { it.copy(theme = "dark") }

@@ -14,6 +14,17 @@ How to install:
 
 Updates are signed with the same key, so a newer APK installs on top of the old one. Your history and settings are kept.
 
+## Screenshots
+
+<p>
+<img src="docs/screenshots/01-gst.png" width="200" alt="GST tab">
+<img src="docs/screenshots/02-calculator.png" width="200" alt="Calculator tab">
+<img src="docs/screenshots/03-bill.png" width="200" alt="Bill tab">
+<img src="docs/screenshots/05-history.png" width="200" alt="History tab">
+<img src="docs/screenshots/07-gst-dark.png" width="200" alt="GST tab in dark mode">
+<img src="docs/screenshots/08-calculator-dark.png" width="200" alt="Calculator tab in dark mode">
+</p>
+
 ## Features
 
 **Four tabs: GST · Calculator · Bill · History**
